@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>书签</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 侧边栏 -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h2>书签分类</h2>
+    </div>
+    <ul class="folder-list" id="folderList"></ul>
+  </nav>
+
+  <!-- 侧边栏开关（手机） -->
+  <button class="sidebar-toggle" id="sidebarToggle">☰</button>
+
+  <!-- 主区域 -->
+  <div class="main-area">
+    <header>
+      <div class="header-nav">
+        <a href="index.html" class="back-link">← 首页</a>
+      </div>
+      <h1 id="pageTitle">全部书签</h1>
+      <p class="subtitle" id="pageSubtitle"></p>
+    </header>
+    <main class="board" id="board"></main>
+  </div>
+
+  <script>
+    // 从 Netscape bookmark HTML 解析出的数据（内嵌）
+    const BOOKMARK_DATA = [
+      {
+        name: "search",
+        children: [
+          {
+            name: "google tool",
+            children: [
+              { title: "skyZIP™ Proxy", url: "https://chrome.google.com/webstore/detail/skyzip-proxy/hbgknjagaclofapkgkeapamhmglnbphi" },
+              { title: "Grammarly for Chrome", url: "https://chrome.google.com/webstore/detail/grammarly-for-chrome/kbfnbcaeplbcioakkpcpgfkobkghlhen" },
+              { title: "Kopernio - powered by Web of Science", url: "https://chrome.google.com/webstore/detail/kopernio-powered-by-web-o/fjgncogppolhfdpijihbpfmeohpaadpc" },
+              { title: "Google 日历", url: "https://calendar.google.com/calendar/r?pli=1" },
+              { title: "Google", url: "https://www.google.com/webhp?tab=cw" },
+              { title: "Mathpix Snip", url: "https://mathpix.com/" },
+              { title: "SkyZIP", url: "https://www.skyzip.de/" },
+              { title: "Online video downloader", url: "https://en.savefrom.net/" },
+            ]
+          },
+          {
+            name: "wiki",
+            children: [
+              { title: "Wikipedia", url: "https://en.wikipedia.org/wiki/Main_Page" },
+              { title: "Wiki.com", url: "http://www.wiki.com/" },
+              { title: "The Free Dictionary", url: "https://www.thefreedictionary.com/" },
+              { title: "Microsoft Academic", url: "https://academic.microsoft.com/home" },
+            ]
+          },
+          {
+            name: "download",
+            children: [
+              { title: "Y2Mate - YouTube Downloader", url: "https://www.y2mate.info/downloads/Z-PVgN26qTQ/" },
+              { title: "VPN Unlimited", url: "https://www.vpnunlimitedapp.com/downloads/windows" },
+            ]
+          },
+          { title: "Overleaf - LaTeX Editor", url: "https://cn.overleaf.com/project/5e392066e041d8000180a60d" },
+          { title: "Kimi.ai", url: "https://kimi.moonshot.cn/chat/cntvpe83r0712rbkmhh0" },
+          { title: "Z-Library", url: "https://zh.ddd101.ru/" },
+        ]
+      },
+      { title: "YouTube", url: "https://youtube.com/" },
+      { title: "Google (HK)", url: "https://www.google.com.hk/" },
+      { title: "百度", url: "https://www.baidu.com/" },
+      {
+        name: "小米",
+        children: [
+          { title: "BJ-ETX", url: "https://bjetx.x-ringtek.com/etx/" },
+          { title: "VDI", url: "https://shvdi.x-ringtek.com/" },
+          { title: "SH-ETX", url: "https://shetx.x-ringtek.com/etx/" },
+          { title: "黄区系统导航", url: "https://a.x-ringtek1.com/#/" },
+          { title: "邮件 - luxiangle@xiaomi.com", url: "https://mail.xiaomi.com/owa/" },
+          { title: "小米企业网盘", url: "https://kpan.mioffice.cn/webfolder/folder/home.action" },
+          { title: "QQ邮箱", url: "https://mail.qq.com/" },
+          { title: "安全数据交换系统", url: "https://bjgferry.x-ringtek.com/UniExServices/view/jsp/index.jsp" },
+          { title: "运维网址导航栏", url: "https://b.x-ringtek1.com/" },
+        ]
+      },
+      {
+        name: "peixun",
+        children: [
+          { title: "Python 系列 - CSDN", url: "https://blog.csdn.net/luanpeng825485697/article/details/78347433" },
+          { title: "菜鸟教程", url: "https://www.runoob.com/" },
+          { title: "芯动力——硬件加速设计方法", url: "https://www.icourse163.org/learn/SWJTU-1207492806" },
+          { title: "iPL - 布局 | 开源芯片设计平台", url: "https://ieda.oscc.cc/reference/physical-design/iPL.html" },
+        ]
+      },
+      {
+        name: "EDA",
+        children: [
+          { title: "Ansys Learning", url: "https://www.ansys.com/services/ansys-learning-hub" },
+          { title: "Synopsys Sign In", url: "https://solvnet.synopsys.com/" },
+          { title: "Cadence Login", url: "https://registration.cadence.com/" },
+          { title: "Siemens Support", url: "https://support.sw.siemens.com/en-US/" },
+          { title: "Synthesis Online Help", url: "https://spdocs.synopsys.com/dow_retrieve/qsc-t/dg/dcolh/T-2022.03/dcolh/Default.htm" },
+        ]
+      },
+      {
+        name: "知识库",
+        children: [
+          { title: "IEEE Xplore", url: "https://ieeexplore.ieee.org/Xplore/home.jsp" },
+          { title: "力扣 (LeetCode)", url: "https://leetcode.cn/problemset/all/" },
+        ]
+      },
+      {
+        name: "tool",
+        children: [
+          { title: "Bilibili 视频解析下载", url: "https://bilibili.iiilab.com/" },
+          { title: "剪映专业版", url: "https://lv.ulikecam.com/" },
+        ]
+      },
+      {
+        name: "临时收藏夹栏",
+        children: [
+          { title: "数字集成电路静态时序分析基础", url: "https://www.bilibili.com/video/BV1if4y1p7Dq" },
+          { title: "数字后端实训 Innovus CTS", url: "https://www.bilibili.com/video/BV1Ha411v7NL?p=10" },
+          { title: "Tessent scan & ATPG 测试向量配置", url: "https://blog.csdn.net/weixin_41464428/article/details/122189555" },
+          { title: "Latch up 原理及芯片后端设计中的防护", url: "https://zhuanlan.zhihu.com/p/583086210" },
+          { title: "Physical Design Verification", url: "https://vlsi-backend-adventure.com/pd_verification.html" },
+          { title: "AMBA Designer User Guide", url: "https://developer.arm.com/documentation/dui0333/c/configuring-an-hpm/about-the-hpm?lang=en" },
+          { title: "芯片设计专题——CRG（Reset）", url: "https://zhuanlan.zhihu.com/p/378708372" },
+          { title: "芯片设计进阶之路——门控时钟", url: "https://zhuanlan.zhihu.com/p/139363948" },
+          { title: "deal innovus rpt script 用法", url: "https://xiaomi.f.mioffice.cn/docx/doxk4L5yhSup7XRXnx04cjxFmod" },
+          { title: "毛刺 glitch 的产生与消除", url: "https://www.cnblogs.com/iczero/p/17187349.html" },
+        ]
+      },
+      { title: "Google 翻译", url: "https://translate.google.com/?hl=zh-CN&sl=auto&tl=zh-CN&op=translate" },
+      { title: "ChatEmpyrean", url: "https://docqa.empyrean.com.cn/chat/4e40498f-139c-43a9-8b04-1ba310bac33d" },
+      { title: "Qwen Chat", url: "https://chat.qwen.ai/c/guest" },
+    ];
+
+    // DOM
+    const board = document.getElementById('board');
+    const sidebar = document.getElementById('sidebar');
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    const folderList = document.getElementById('folderList');
+    const pageTitle = document.getElementById('pageTitle');
+    const pageSubtitle = document.getElementById('pageSubtitle');
+
+    let currentFolder = 'all';
+    let searchQuery = '';
+
+    // 收集所有文件夹
+    const folders = BOOKMARK_DATA.filter(item => item.children);
+
+    // 统计总数
+    function countAll(items) {
+      let count = 0;
+      items.forEach(item => {
+        if (item.children) count += countAll(item.children);
+        else count++;
+      });
+      return count;
+    }
+
+    renderAll();
+
+    // ========== 渲染 ==========
+
+    function renderAll() {
+      renderFolders();
+      renderBoard();
+    }
+
+    function renderFolders() {
+      folderList.innerHTML = '';
+
+      // "全部"
+      const totalCount = countAll(BOOKMARK_DATA);
+      const allLi = document.createElement('li');
+      allLi.className = 'folder-item' + (currentFolder === 'all' ? ' active' : '');
+      allLi.innerHTML = `<span class="folder-name">全部</span><span class="folder-count">${totalCount}</span>`;
+      allLi.addEventListener('click', () => { currentFolder = 'all'; renderAll(); closeSidebar(); });
+      folderList.appendChild(allLi);
+
+      folders.forEach(f => {
+        const count = countAll(f.children);
+        const li = document.createElement('li');
+        li.className = 'folder-item' + (currentFolder === f.name ? ' active' : '');
+        li.innerHTML = `<span class="folder-name">${esc(f.name)}</span><span class="folder-count">${count}</span>`;
+        li.addEventListener('click', () => { currentFolder = f.name; renderAll(); closeSidebar(); });
+        folderList.appendChild(li);
+      });
+    }
+
+    function renderBoard() {
+      board.innerHTML = '';
+
+      // 获取当前要展示的书签列表
+      let items;
+      if (currentFolder === 'all') {
+        items = BOOKMARK_DATA;
+      } else {
+        const folder = folders.find(f => f.name === currentFolder);
+        items = folder ? folder.children : [];
+      }
+
+      // 设置标题
+      if (currentFolder === 'all') {
+        pageTitle.textContent = '全部书签';
+        pageSubtitle.textContent = `${countAll(BOOKMARK_DATA)} 个书签`;
+      } else {
+        pageTitle.textContent = currentFolder;
+        pageSubtitle.textContent = `${countAll(items)} 个书签`;
+      }
+
+      // 搜索过滤
+      if (searchQuery) {
+        items = flattenBookmarks(items).filter(b =>
+          b.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          b.url.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+        pageSubtitle.textContent = `搜索结果：${items.length} 个书签`;
+        renderBookmarkList(items);
+        return;
+      }
+
+      // 渲染文件夹和书签
+      items.forEach(item => {
+        if (item.children) {
+          // 文件夹
+          const folderEl = document.createElement('div');
+          folderEl.className = 'bm-folder';
+          const folderCount = countAll(item.children);
+          folderEl.innerHTML = `
+            <div class="bm-folder-header">
+              <span class="bm-folder-icon">📁</span>
+              <span class="bm-folder-name">${esc(item.name)}</span>
+              <span class="bm-folder-count">${folderCount}</span>
+            </div>
+            <div class="bm-folder-items" id="folder-${item.name}"></div>
+          `;
+          board.appendChild(folderEl);
+
+          const container = folderEl.querySelector('.bm-folder-items');
+          renderBookmarkList(item.children, container);
+        } else {
+          // 单个书签（顶级）
+          renderBookmarkCard(item, board);
+        }
+      });
+    }
+
+    function renderBookmarkList(items, container) {
+      const target = container || board;
+      items.forEach(item => {
+        if (item.children) {
+          // 子文件夹也展开
+          const subFolder = document.createElement('div');
+          subFolder.className = 'bm-subfolder';
+          subFolder.innerHTML = `<div class="bm-subfolder-name">📂 ${esc(item.name)}</div>`;
+          target.appendChild(subFolder);
+          renderBookmarkList(item.children, target);
+        } else {
+          renderBookmarkCard(item, target);
+        }
+      });
+    }
+
+    function renderBookmarkCard(item, container) {
+      const el = document.createElement('a');
+      el.className = 'bm-card';
+      el.href = item.url;
+      el.target = '_blank';
+      el.rel = 'noopener';
+
+      const domain = getDomain(item.url);
+      const favicon = `https://www.google.com/s2/favicons?domain=${domain}&sz=32`;
+
+      el.innerHTML = `
+        <img class="bm-favicon" src="${favicon}" alt="" onerror="this.style.display='none'">
+        <div class="bm-info">
+          <div class="bm-title">${esc(item.title)}</div>
+          <div class="bm-url">${esc(domain)}</div>
+        </div>
+      `;
+      container.appendChild(el);
+    }
+
+    // ========== 搜索 ==========
+
+    function flattenBookmarks(items) {
+      const result = [];
+      items.forEach(item => {
+        if (item.children) {
+          result.push(...flattenBookmarks(item.children));
+        } else {
+          result.push(item);
+        }
+      });
+      return result;
+    }
+
+    // ========== 侧边栏开关 ==========
+
+    sidebarToggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+    function closeSidebar() { sidebar.classList.remove('open'); }
+
+    // ========== 工具 ==========
+
+    function getDomain(url) {
+      try { return new URL(url).hostname; } catch { return url; }
+    }
+    function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+  </script>
+</body>
+</html>

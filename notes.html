@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>便签墙</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 侧边栏 -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h2>收藏夹</h2>
+      <button class="icon-btn" id="addFolderBtn" title="新建分类">+</button>
+    </div>
+    <ul class="folder-list" id="folderList"></ul>
+  </nav>
+
+  <!-- 侧边栏开关（手机） -->
+  <button class="sidebar-toggle" id="sidebarToggle">☰</button>
+
+  <!-- 主区域 -->
+  <div class="main-area">
+    <header>
+      <div class="header-nav">
+        <a href="index.html" class="back-link">← 首页</a>
+      </div>
+      <h1 id="pageTitle">我的便签墙</h1>
+      <p class="subtitle" id="pageSubtitle">一些碎片想法</p>
+    </header>
+    <main class="board" id="board"></main>
+  </div>
+
+  <button class="add-btn" id="addBtn" title="新建便签">+</button>
+
+  <!-- 新建/编辑便签弹窗 -->
+  <div class="overlay" id="overlay">
+    <div class="dialog">
+      <h2 id="dialogTitle">新建便签</h2>
+      <input type="text" id="inputTitle" placeholder="标题（可选）">
+      <textarea id="inputBody" placeholder="写点什么…" rows="5"></textarea>
+      <div class="dialog-actions">
+        <button class="btn-cancel" id="btnCancel">取消</button>
+        <button class="btn-save" id="btnSave">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新建/编辑分类弹窗 -->
+  <div class="overlay" id="folderOverlay">
+    <div class="dialog">
+      <h2 id="folderDialogTitle">新建分类</h2>
+      <input type="text" id="folderInputName" placeholder="分类名称">
+      <div class="dialog-actions">
+        <button class="btn-cancel" id="folderBtnCancel">取消</button>
+        <button class="btn-save" id="folderBtnSave">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const COLORS = ['#c5c0b8','#a8b5a2','#b8a9c0','#c2b8a3','#a3b5bf','#c4a8a0','#b0b8c4','#c0b8a8'];
+    const NOTES_KEY = 'sticky-notes';
+    const FOLDERS_KEY = 'sticky-folders';
+
+    // DOM
+    const board = document.getElementById('board');
+    const overlay = document.getElementById('overlay');
+    const dialogTitle = document.getElementById('dialogTitle');
+    const inputTitle = document.getElementById('inputTitle');
+    const inputBody = document.getElementById('inputBody');
+    const addBtn = document.getElementById('addBtn');
+    const btnCancel = document.getElementById('btnCancel');
+    const btnSave = document.getElementById('btnSave');
+    const sidebar = document.getElementById('sidebar');
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    const folderList = document.getElementById('folderList');
+    const addFolderBtn = document.getElementById('addFolderBtn');
+    const folderOverlay = document.getElementById('folderOverlay');
+    const folderDialogTitle = document.getElementById('folderDialogTitle');
+    const folderInputName = document.getElementById('folderInputName');
+    const folderBtnCancel = document.getElementById('folderBtnCancel');
+    const folderBtnSave = document.getElementById('folderBtnSave');
+    const pageTitle = document.getElementById('pageTitle');
+    const pageSubtitle = document.getElementById('pageSubtitle');
+
+    // 数据
+    let folders = load(FOLDERS_KEY);
+    let notes = load(NOTES_KEY);
+    let currentFolder = 'all'; // 'all' | folderId
+    let editingId = null;
+    let editingFolderId = null;
+
+    // 首次示例数据
+    if (folders.length === 0) {
+      const f1 = genId(), f2 = genId();
+      folders = [
+        { id: f1, name: '生活' },
+        { id: f2, name: '工作' },
+      ];
+      if (notes.length === 0) {
+        notes = [
+          { id: genId(), title: '', body: '你好，我是一个喜欢折腾技术和设计的人。', color: COLORS[0], folder: null },
+          { id: genId(), title: '正在做', body: '学习 Rust\n搭建个人网站\n读《设计心理学》', color: COLORS[1], folder: f2 },
+          { id: genId(), title: '喜欢', body: '极简设计、咖啡、City Pop、科幻电影', color: COLORS[2], folder: f1 },
+          { id: genId(), title: '', body: '"Less is more."\n— Ludwig Mies van der Rohe', color: COLORS[3], folder: null },
+          { id: genId(), title: '联系我', body: 'you@example.com', color: COLORS[4], folder: null },
+          { id: genId(), title: '', body: '这张便签留给未来的自己：保持好奇，保持简洁。', color: COLORS[5], folder: f1 },
+        ];
+      }
+      saveAll();
+    }
+
+    // 确保旧数据有 folder 字段
+    notes.forEach(n => { if (!('folder' in n)) n.folder = null; });
+
+    renderAll();
+
+    // ========== 渲染 ==========
+
+    function renderAll() {
+      renderFolders();
+      renderBoard();
+    }
+
+    function renderFolders() {
+      folderList.innerHTML = '';
+      // "全部"
+      const allLi = document.createElement('li');
+      allLi.className = 'folder-item' + (currentFolder === 'all' ? ' active' : '');
+      allLi.innerHTML = `<span class="folder-name" data-folder="all">全部</span><span class="folder-count">${notes.length}</span>`;
+      allLi.addEventListener('click', () => switchFolder('all'));
+      folderList.appendChild(allLi);
+
+      folders.forEach(f => {
+        const count = notes.filter(n => n.folder === f.id).length;
+        const li = document.createElement('li');
+        li.className = 'folder-item' + (currentFolder === f.id ? ' active' : '');
+        li.innerHTML = `
+          <span class="folder-name" data-folder="${f.id}">${esc(f.name)}</span>
+          <span class="folder-count">${count}</span>
+          <div class="folder-actions">
+            <button class="icon-btn-sm" data-faction="edit" data-fid="${f.id}" title="编辑">✎</button>
+            <button class="icon-btn-sm" data-faction="delete" data-fid="${f.id}" title="删除">×</button>
+          </div>
+        `;
+        li.addEventListener('click', e => {
+          if (e.target.closest('[data-faction]')) return;
+          switchFolder(f.id);
+        });
+        folderList.appendChild(li);
+      });
+    }
+
+    function renderBoard() {
+      board.innerHTML = '';
+      const filtered = currentFolder === 'all' ? notes : notes.filter(n => n.folder === currentFolder);
+
+      if (currentFolder === 'all') {
+        pageTitle.textContent = '全部便签';
+        pageSubtitle.textContent = `${notes.length} 张便签`;
+      } else {
+        const f = folders.find(f => f.id === currentFolder);
+        pageTitle.textContent = f ? f.name : '便签墙';
+        pageSubtitle.textContent = `${filtered.length} 张便签`;
+      }
+
+      filtered.forEach(note => {
+        const el = document.createElement('div');
+        el.className = 'note';
+        el.draggable = true;
+        el.dataset.id = note.id;
+        el.style.setProperty('--bar-color', note.color);
+
+        // 分类标签
+        let folderTag = '';
+        if (currentFolder === 'all' && note.folder) {
+          const f = folders.find(f => f.id === note.folder);
+          if (f) folderTag = `<span class="note-tag">${esc(f.name)}</span>`;
+        }
+
+        el.innerHTML = `
+          <div class="drag-handle" title="拖动排序">⠿</div>
+          <div class="note-actions">
+            <button class="icon-btn" data-action="edit" data-id="${note.id}" title="编辑">✎</button>
+            <button class="icon-btn" data-action="delete" data-id="${note.id}" title="删除">×</button>
+          </div>
+          ${note.title ? `<h2>${esc(note.title)}</h2>` : ''}
+          <p>${esc(note.body).replace(/\n/g, '<br>')}</p>
+          ${folderTag}
+        `;
+        board.appendChild(el);
+      });
+
+      initDrag();
+    }
+
+    // ========== 分类切换 ==========
+
+    function switchFolder(id) {
+      currentFolder = id;
+      renderAll();
+      closeSidebar();
+    }
+
+    // ========== 便签 CRUD ==========
+
+    board.addEventListener('click', e => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const id = btn.dataset.id;
+      if (btn.dataset.action === 'edit') openEdit(id);
+      if (btn.dataset.action === 'delete') deleteNote(id);
+    });
+
+    addBtn.addEventListener('click', () => {
+      editingId = null;
+      dialogTitle.textContent = '新建便签';
+      inputTitle.value = '';
+      inputBody.value = '';
+      openDialog();
+    });
+
+    function openEdit(id) {
+      const note = notes.find(n => n.id === id);
+      if (!note) return;
+      editingId = id;
+      dialogTitle.textContent = '编辑便签';
+      inputTitle.value = note.title;
+      inputBody.value = note.body;
+      openDialog();
+    }
+
+    btnSave.addEventListener('click', () => {
+      const body = inputBody.value.trim();
+      if (!body) return;
+      const title = inputTitle.value.trim();
+      if (editingId) {
+        const note = notes.find(n => n.id === editingId);
+        if (note) { note.title = title; note.body = body; }
+      } else {
+        notes.push({
+          id: genId(), title, body,
+          color: COLORS[Math.floor(Math.random() * COLORS.length)],
+          folder: currentFolder === 'all' ? null : currentFolder,
+        });
+      }
+      saveAll();
+      renderAll();
+      closeDialog();
+    });
+
+    function deleteNote(id) {
+      notes = notes.filter(n => n.id !== id);
+      saveAll();
+      renderAll();
+    }
+
+    btnCancel.addEventListener('click', closeDialog);
+    overlay.addEventListener('click', e => { if (e.target === overlay) closeDialog(); });
+    function openDialog() { overlay.classList.add('active'); inputBody.focus(); }
+    function closeDialog() { overlay.classList.remove('active'); editingId = null; }
+
+    // ========== 分类 CRUD ==========
+
+    folderList.addEventListener('click', e => {
+      const btn = e.target.closest('[data-faction]');
+      if (!btn) return;
+      const fid = btn.dataset.fid;
+      if (btn.dataset.faction === 'edit') openFolderEdit(fid);
+      if (btn.dataset.faction === 'delete') deleteFolder(fid);
+    });
+
+    addFolderBtn.addEventListener('click', () => {
+      editingFolderId = null;
+      folderDialogTitle.textContent = '新建分类';
+      folderInputName.value = '';
+      openFolderDialog();
+    });
+
+    function openFolderEdit(id) {
+      const f = folders.find(f => f.id === id);
+      if (!f) return;
+      editingFolderId = id;
+      folderDialogTitle.textContent = '编辑分类';
+      folderInputName.value = f.name;
+      openFolderDialog();
+    }
+
+    folderBtnSave.addEventListener('click', () => {
+      const name = folderInputName.value.trim();
+      if (!name) return;
+      if (editingFolderId) {
+        const f = folders.find(f => f.id === editingFolderId);
+        if (f) f.name = name;
+      } else {
+        folders.push({ id: genId(), name });
+      }
+      saveAll();
+      renderAll();
+      closeFolderDialog();
+    });
+
+    function deleteFolder(id) {
+      folders = folders.filter(f => f.id !== id);
+      notes.forEach(n => { if (n.folder === id) n.folder = null; });
+      if (currentFolder === id) currentFolder = 'all';
+      saveAll();
+      renderAll();
+    }
+
+    folderBtnCancel.addEventListener('click', closeFolderDialog);
+    folderOverlay.addEventListener('click', e => { if (e.target === folderOverlay) closeFolderDialog(); });
+    function openFolderDialog() { folderOverlay.classList.add('active'); folderInputName.focus(); }
+    function closeFolderDialog() { folderOverlay.classList.remove('active'); editingFolderId = null; }
+
+    // ========== 侧边栏开关 ==========
+
+    sidebarToggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+    function closeSidebar() { sidebar.classList.remove('open'); }
+
+    // ========== 拖动排序 ==========
+
+    function initDrag() {
+      let dragEl = null;
+      let placeholder = null;
+
+      board.querySelectorAll('.note').forEach(el => {
+        // 桌面端：拖拽手柄
+        const handle = el.querySelector('.drag-handle');
+
+        el.addEventListener('dragstart', e => {
+          dragEl = el;
+          el.classList.add('dragging');
+          e.dataTransfer.effectAllowed = 'move';
+          // 延迟隐藏原元素
+          requestAnimationFrame(() => el.style.opacity = '0.4');
+        });
+
+        el.addEventListener('dragend', () => {
+          el.classList.remove('dragging');
+          el.style.opacity = '';
+          dragEl = null;
+          // 收集新顺序
+          const ids = [...board.querySelectorAll('.note')].map(n => n.dataset.id);
+          reorderNotes(ids);
+        });
+
+        el.addEventListener('dragover', e => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (!dragEl || dragEl === el) return;
+          const rect = el.getBoundingClientRect();
+          const midY = rect.top + rect.height / 2;
+          if (e.clientY < midY) {
+            board.insertBefore(dragEl, el);
+          } else {
+            board.insertBefore(dragEl, el.nextSibling);
+          }
+        });
+
+        // 手机端：touch 拖拽
+        let touchStartY = 0;
+        let touchClone = null;
+
+        el.addEventListener('touchstart', e => {
+          dragEl = el;
+          touchStartY = e.touches[0].clientY;
+          el.classList.add('dragging');
+        }, { passive: true });
+
+        el.addEventListener('touchmove', e => {
+          if (!dragEl) return;
+          e.preventDefault();
+          const touch = e.touches[0];
+          const target = document.elementFromPoint(touch.clientX, touch.clientY);
+          const targetNote = target ? target.closest('.note') : null;
+          if (targetNote && targetNote !== dragEl) {
+            const rect = targetNote.getBoundingClientRect();
+            const midY = rect.top + rect.height / 2;
+            if (touch.clientY < midY) {
+              board.insertBefore(dragEl, targetNote);
+            } else {
+              board.insertBefore(dragEl, targetNote.nextSibling);
+            }
+          }
+        }, { passive: false });
+
+        el.addEventListener('touchend', () => {
+          if (!dragEl) return;
+          dragEl.classList.remove('dragging');
+          dragEl = null;
+          const ids = [...board.querySelectorAll('.note')].map(n => n.dataset.id);
+          reorderNotes(ids);
+        });
+      });
+    }
+
+    function reorderNotes(ids) {
+      if (currentFolder === 'all') {
+        // 全部视图：直接重排
+        const reordered = [];
+        ids.forEach(id => {
+          const n = notes.find(n => n.id === id);
+          if (n) reordered.push(n);
+        });
+        notes = reordered;
+      } else {
+        // 分类视图：只重排该分类内的
+        const catNotes = [];
+        const otherNotes = notes.filter(n => n.folder !== currentFolder);
+        ids.forEach(id => {
+          const n = notes.find(n => n.id === id);
+          if (n) catNotes.push(n);
+        });
+        // 把分类内的便签放在一起
+        notes = [...otherNotes, ...catNotes];
+      }
+      saveAll();
+    }
+
+    // ========== 持久化 ==========
+
+    function load(key) { try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } }
+    function saveAll() { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders)); }
+
+    // ========== 工具 ==========
+
+    function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+    function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+  </script>
+</body>
+</html>
